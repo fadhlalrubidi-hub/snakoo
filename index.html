@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Untitled</title>
+    
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Snake 3D - Fadhl Ultimate Pro</title>
+    <style>
+        body { 
+            margin: 0; 
+            background: #040914; 
+            color: white; 
+            overflow: hidden; 
+            font-family: 'Segoe UI', Tahoma, sans-serif; 
+            user-select: none; 
+            touch-action: none; 
+        }
+        #ui { 
+            position: absolute; 
+            top: 20px; 
+            right: 20px; 
+            z-index: 10; 
+        }
+        .score { 
+            font-size: 26px; 
+            color: #00ffcc; 
+            text-shadow: 0 0 10px #00ffcc; 
+            font-weight: bold; 
+        }
+        #praise-msg { 
+            position: absolute; 
+            top: 65px; 
+            right: 20px; 
+            color: #ffcc00; 
+            font-size: 24px; 
+            font-weight: bold; 
+            text-shadow: 0 0 15px #ff9900;
+            transition: opacity 0.15s, transform 0.15s; 
+            opacity: 0;
+            z-index: 10;
+            transform: scale(0.8);
+        }
+        #game-over { 
+            display: none; 
+            position: fixed; 
+            top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(4, 9, 20, 0.98); 
+            z-index: 100; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            text-align: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        #deathMessage {
+            color: #ff2a5f;
+            font-size: clamp(20px, 4vw, 36px);
+            margin-bottom: 30px;
+            text-shadow: 0 0 20px rgba(255, 42, 95, 0.6);
+            line-height: 1.6;
+            max-width: 700px;
+        }
+        button { 
+            padding: 16px 45px; 
+            background: linear-gradient(45deg, #00ffcc, #00aa88);
+            border: none; 
+            border-radius: 35px; 
+            font-weight: bold; 
+            font-size: 18px;
+            color: #040914;
+            cursor: pointer; 
+            box-shadow: 0 0 20px rgba(0, 255, 204, 0.4);
+            transition: transform 0.2s;
+        }
+        button:active {
+            transform: scale(0.95);
+        }
+        #instructions {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255,255,255,0.3);
+            font-size: 13px;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui"><div class="score">النقاط: <span id="val">0</span></div></div>
+    <div id="praise-msg">كفو يا فضل! 👑</div>
+    <div id="instructions">اسحب بإصبعك في أي اتجاه للتحكم 📱</div>
+
+    <div id="game-over">
+        <h1 id="deathMessage">تم قصف الجبهة بنجاح! 💥</h1>
+        <button onclick="resetGame()">قم وصالح الثعبان يا فضل 🐍</button>
+    </div>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <script>
+        let scene, camera, renderer, snake, dir, nextDir, food, isGameOver;
+        let touchStartX = 0, touchStartY = 0;
+        const speed = 0.13;
+        const BOUNDS = { x: 10, y: 6 };
+
+        // 50 عبارة مضحكة ومهينة عند الموت لفضل
+        const funnyInsults = [
+            "ليش تقتلني يا فضل؟ 😅",
+            "يا فضل، اللعبة بمليون دولار وأنت تضيعها بالحافة؟",
+            "فضل.. ركز الله يهديك الجدار مش صديقك! 🧱",
+            "ألو حقوق الحيوان؟ فضل قتلني ثاني مرة 📞",
+            "خسارة فخمة تليق بمقامك الضعيف في اللعب يا فضل! 😎",
+            "يا فضل لو الذكاء الاصطناعي يلعب بدالك كان جاب مليار نقطة! 🤖",
+            "فضل.. شكلك تسوق الثعبان بدون رخصة! 🚗",
+            "جيم أوفر.. والسبب ان فضل قرر يشغل مخه فجأة وصدم!",
+            "حتى الثعبان انتحر عشان يهرب من قيادتك يا فضل! 🐍",
+            "يا فضل، اعتزل الألعاب وخلّك في البرمجة أبرك لك!",
+            "يا فضل، هذي لعبة ثعبان مش سيارة تصادم في الملاهي! 🎡",
+            "مستوى فضل اليوم: تحت الصفر وبشدة! 📉",
+            "يا فضل، يدك هذي يبغالها إعادة ضبط مصنع! 🕹️",
+            "الثعبان يلفظ أنفاسه الأخيرة ويقول: اعتزل يا فضل أرجوك.",
+            "فضل والاحتراف خطان متوازيان لا يلتقيان أبداً! 🛣️",
+            "يا فضل، الجدار منور الشاشة، كيف ما شفته؟! 💡",
+            "يبدو أن فضل يحتاج كورس مكثف في 'كيف لا تصدم الحائط'.",
+            "فضل.. أسرع خسارة في تاريخ الألعاب ثلاثية الأبعاد! ⏱️",
+            "يا فضل جرب تلعب بعيون مفتوحة المرة الجاية! 👁️",
+            "الجدار يسلم عليك ويقولك: المرة الجاية خفف سرعة يا فضل.",
+            "أداء كارثي يا فضل.. كأنك تلعب بركبك مش بإصبعك! 🏃‍♂️",
+            "فضل.. بطل العالم في التبرع بنقاطه للجدران!",
+            "لا تعليق.. حتى الكود بريء من هذي الصدمة يا فضل! 🤷‍♂️",
+            "يا فضل، الطعام كان جمبك! ليش رحت تنتحر في الزاوية؟ 🍓",
+            "فضل أثبت أن الجدار دائماً يفوز في النهاية.",
+            "يا فضل، شكلك تفكر بالعشاء وضيعت يمينك من يسارك! 🍔",
+            "الثعبان يطالب بتعويض نفسي ومادي من فضل الدولي.",
+            "لو الخسارة عليها جايزة، كان فضل الحين ملياردير! 🏆",
+            "يا فضل، لا تسوي نفسك محترف.. الهبوط اضطراري للحيط!",
+            "فضل.. حتى السلحفاة كانت جابت سكور أعلى منك!",
+            "يا فضل، ركّز في الشاشة ولا تطالع في الجوال الثاني! 📱",
+            "مستحيل يا فضل! هذي المرة المليون تصدم نفس الصدمة!",
+            "فضل يرفع شعار: الصدمة قوية لكن القادم أسوأ! 💥",
+            "يا فضل، إذا هذا لعبك، أنصحك تشتري ثعبان ألعاب بلاستيك.",
+            "تكفى يا فضل، ارحم الثعبان.. خلاص ما عاد فيه حيل للمستشفى! 🏥",
+            "انتهت الرحلة.. وفضل ما زال يبحث عن زر التوجيه الصحيح.",
+            "يا فضل، لو هذي سيارة حقيقية كان تأمينك انلغى من أول دقيقة!",
+            "فضل.. كأنك متعمد تخسر عشان تشوف العبارات؟ اعترف! 🧐",
+            "يا فضل، هذه لعبة نيون فاخرة مش حلبة تكسير حديد!",
+            "سجل يا تاريخ.. فضل اغتال أسرع ثعبان في ثوانٍ معدودة.",
+            "فضل.. هل هذا لعبك الحقيقي ولا تستهبل؟ 🤨",
+            "يا فضل، جينات الاحتراف عندك يبغالها تحديث سيرفر.",
+            "الثعبان يبكي في الزاوية ويقول: حسبي الله عليك يا فضل!",
+            "فضل.. من الواضح أن الـ 3D مسبب لك أزمة أبعاد! 📐",
+            "يا فضل، حتى الجدات يلعبون أحسن من كذا! 👵",
+            "فضل.. بطل العالم في تدمير الثعابين النيونية.",
+            "يا فضل، لا تسرع، الموت أسرع.. وفعلاً صدمت الجدار!",
+            "لو المطور يشوف لعبك يا فضل كان قفل اللاب توب واعتزل.",
+            "فضل يقود الثعبان نحو الهاوية بكل ثقة وعناد! 🧭",
+            "جيم أوفر فخم.. يليق بمستوى فضل الأسطوري في الفشل! 🥳"
+        ];
+
+        // 100 عبارة مدح وتحفيز نارية لفضل
+        const praiseMessages = [
+            "كفو يا فضل! 👑", "أنت أذكى لاعب يا فضل! 🚀", "مستواك خيالي! 🔥", "عظمة على عظمة يا فضل! 💎", "أسطورة التحريك فضل! 🐍",
+            "رهيب يا فضل، كمل! 🌟", "يا فضل أنت وحش اللعبة! 🦁", "برق خاطف يا فضل! ⚡", "ملك الـ 3D بلا منازع! 👑", "الله على اللمسة يا فضل! ⚽",
+            "تكتيك عالي يا فضل! 🎯", "أنت تصنع التاريخ الآن! 📜", "الثعبان فخور بقيادتك! 🐍", "يا فضل مهاراتك تفوقت على الذكاء الاصطناعي! 🤖", "عيون الصقر يا فضل! 🦅",
+            "سرعة رد فعل خرافية! 🏃‍♂️", "فضل العبقري يضرب من جديد! 🧠", "تحطيم أرقام قياسية قادم! 📊", "أنت لا تقهر اليوم يا فضل! 🛡️", "فن وبراعة واحتراف! 🎨",
+            "عاش فضل البطل! 💪", "أنت السوبرمان في هذه اللعبة! 🦸‍♂️", "تركيز حديدي يا فضل! ⛓️", "ما شاء الله، إبداع مستمر! ✨", "أنت تمشي على خطى الأساطير! 🐾",
+            "فضل.. صائد الأهداف المحترف! 🏹", "تحكم ناعم كالحرير! 🧵", "تجاوزت الصعب يا فضل! ⛰️", "هندسة حركات عبقرية! 📐", "فضل يقود بثبات الأبطال! ⚓",
+            "كل قطرة طعام تخاف منك! 🍓", "سيد الساحة يا فضل! 🏟️", "أداء ملكي فاخر! ⚜️", "أنت تشع طاقة واحتراف! 🔋", "إصبع ذهبي لا يخطئ! ☝️",
+            "أنت الأفضل دائماً يا فضل! 🥇", "لا يمكن إيقافك الآن! 🛑", "تحليق في قمة المجد! 🦅", "أسلوب لعب ساحر! 🧙‍♂️", "فضل.. جنرال اللعبة! 🎖️",
+            "إتقان مرعب يا فضل! 👻", "أنت النجم المشع اليوم! ⭐", "ضربة معلم يا فضل! 🎩", "حركات سينمائية خرافية! 🎬", "الثعبان صار تنين بفضلك! 🐉",
+            "مهندس الحركات فضل! 🛠️", "ثقة عمياء واحتراف تام! 😎", "أنت تلعب كالمحترفين العالميين! 🌍", "تفكير استباقي عبقري! 🔮", "فضل.. قاهر المسافات والحدود! 🗺️",
+            "إيقاع لعب متناسق جداً! 🎵", "خطوة بخطوة نحو المليون! 💰", "أنت العقل المدبر هنا! 🧠", "مراوغة ولا في الأحلام! 🌠", "فضل الأسطوري يتجلى! 🌌",
+            "القمة مكانك الطبيعي يا فضل! 🏔️", "ذكاء خارق للعادة! 🌌", "أداء برتبة مستشار! 👔", "فضل.. مايسترو التحكم اللمسي! 🎼", "قوة وعزيمة لا تلين! 🏋️‍♂️",
+            "أنت فخر المطورين يا فضل! 💻", "تجاوزت كل التوقعات! 📈", "لعب نظيف ورهيب! 🧼", "وحش نيون لا يرحم! 👾", "سريع كالفهد يا فضل! 🐆",
+            "لمسة ذهبية إبداعية! 🌟", "أنت الكابتن هنا يا فضل! 🧑‍✈️", "استمر.. العالم يراقبك! 🌍", "أعصاب من فولاذ يا فضل! 🔩", "أنت من يعطي الدروس في اللعب! 📚",
+            "شجاعة أبطال واضحة! 🦁", "تخطيط استراتيجي مذهل! ♟️", "فضل.. مكتسح النقاط! 🌪️", "مرونة عالية في الالتفاف! 🌀", "أنت تصنع المستحيل يا فضل! 🌌",
+            "أداء يشرح الصدر يا بطل! ❤️", "تطور مرعب في المستوى! 🚀", "فضل.. كاسر الأرقام القياسية! 🔨", "إمبراطور اللعبة بلا منافس! 🏯", "لعبك متعة بصرية! 📺",
+            "كل نقطة تأكلها تزيدك عظمة! 💎", "فضل.. القوة الضاربة في اللعبة! 💥", "تركيزك يدرس يا فضل! 🎓", "أنت تتنفس الاحتراف! 🌬️", "ثعبانك أصبح لا يقهر بفضلك! 🛡️",
+            "صاحب اللمسة السحرية فضل! 🪄", "أنت الزعيم هنا! 👑", "سير وعين الله ترعاك يا فضل! 🗺️", "إبداع من كوكب آخر! 🪐", "أنت الرقم واحد دائماً! 1️⃣",
+            "فضل.. كابوس الجدران والحواف! 🧱", "طاقة احترافية لا تنتهي! ♾️", "لعبك يجبرنا على التصفيق! 👏", "أنت الأسطورة الحية للعبة! 🧜‍♂️", "سهم مهاراتك في صعود دائم! 📈",
+            "كفو، كفو، كفو يا فضل! 🔥", "عقل برمجى يلعب باحتراف! 🧠", "سيد اللعبة ومحركها فضل! 🕹️", "أنت الأقوى والذكاء يشهد! 💡", "بطل حقيقي يفوز دائماً! 🏆"
+        ];
+
+        function init() {
+            isGameOver = false;
+            document.getElementById("game-over").style.display = "none";
+            
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x040914);
+            
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 10;
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            
+            const oldCanvas = document.querySelector('canvas');
+            if(oldCanvas) oldCanvas.remove();
+            document.body.appendChild(renderer.domElement);
+            
+            // إضاءة ممتازة وواضحة
+            scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+            const dirLight = new THREE.DirectionalLight(0x00ffcc, 0.5);
+            dirLight.position.set(0, 0, 5);
+            scene.add(dirLight);
+            
+            snake = []; 
+            dir = { x: 1, y: 0 }; 
+            nextDir = { x: 1, y: 0 };
+            
+            addSegment(0, 0);
+            addSegment(-0.6, 0);
+            addSegment(-1.2, 0);
+            
+            food = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 16), new THREE.MeshBasicMaterial({ color: 0xff0055 }));
+            scene.add(food);
+            respawnFood();
+            
+            document.getElementById('val').innerText = "0";
+        }
+
+        function addSegment(x, y) {
+            const isHead = snake.length === 0;
+            const geo = new THREE.SphereGeometry(isHead ? 0.42 : 0.32, 16, 16);
+            const mat = new THREE.MeshBasicMaterial({ color: isHead ? 0x00ffcc : 0x00aa88 });
+            const segment = new THREE.Mesh(geo, mat);
+            segment.position.set(x, y, 0);
+            scene.add(segment);
+            snake.push(segment);
+        }
+
+        function respawnFood() {
+            food.position.x = (Math.random() * (BOUNDS.x * 2) - BOUNDS.x) * 0.8;
+            food.position.y = (Math.random() * (BOUNDS.y * 2) - BOUNDS.y) * 0.8;
+        }
+
+        function showPraise() {
+            const msg = document.getElementById("praise-msg");
+            msg.innerText = praiseMessages[Math.floor(Math.random() * praiseMessages.length)];
+            msg.style.opacity = 1;
+            msg.style.transform = "scale(1.1)";
+            setTimeout(() => { 
+                msg.style.opacity = 0; 
+                msg.style.transform = "scale(0.8)";
+            }, 1100);
+        }
+
+        // --- التحكم باللمس والسحب (Swipe) المحسّن ---
+        window.addEventListener('touchstart', e => {
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+        }, { passive: true });
+
+        window.addEventListener('touchmove', e => {
+            if (isGameOver) return;
+            let dx = e.touches[0].clientX - touchStartX;
+            let dy = e.touches[0].clientY - touchStartY;
+            
+            if (Math.abs(dx) > Math.abs(dy)) {
+                if (dx > 25 && dir.x === 0) nextDir = { x: 1, y: 0 };
+                else if (dx < -25 && dir.x === 0) nextDir = { x: -1, y: 0 };
+            } else {
+                if (dy > 25 && dir.y === 0) nextDir = { x: 0, y: -1 };
+                else if (dy < -25 && dir.y === 0) nextDir = { x: 0, y: 1 };
+            }
+        }, { passive: true });
+
+        // أسهم الكيبورد للكمبيوتر كبديل طوارئ
+        window.addEventListener('keydown', e => {
+            if (e.key === 'ArrowUp' && dir.y === 0) nextDir = { x: 0, y: 1 };
+            if (e.key === 'ArrowDown' && dir.y === 0) nextDir = { x: 0, y: -1 };
+            if (e.key === 'ArrowLeft' && dir.x === 0) nextDir = { x: -1, y: 0 };
+            if (e.key === 'ArrowRight' && dir.x === 0) nextDir = { x: 1, y: 0 };
+        });
+
+        function animate() {
+            if (isGameOver) return;
+            requestAnimationFrame(animate);
+            
+            dir = nextDir;
+
+            for (let i = snake.length - 1; i > 0; i--) {
+                snake[i].position.copy(snake[i-1].position);
+            }
+            
+            snake[0].position.x += dir.x * speed;
+            snake[0].position.y += dir.y * speed;
+
+            // اصطدام الحواف وثوران غضب الجدار
+            if (Math.abs(snake[0].position.x) > BOUNDS.x || Math.abs(snake[0].position.y) > BOUNDS.y) {
+                isGameOver = true;
+                const randomIndex = Math.floor(Math.random() * funnyInsults.length);
+                document.getElementById("deathMessage").innerText = funnyInsults[randomIndex];
+                document.getElementById("game-over").style.display = "flex";
+                return;
+            }
+
+            // أكل الطعام والنمو والتحفيز الأسطوري
+            if (snake[0].position.distanceTo(food.position) < 0.7) {
+                addSegment(snake[snake.length-1].position.x, snake[snake.length-1].position.y);
+                respawnFood();
+                showPraise();
+                document.getElementById('val').innerText = snake.length - 3;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function resetGame() {
+            init();
+            animate();
+        }
+
+        init();
+        animate();
+
+        window.addEventListener('resize', () => {
+            if (!renderer) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+    </script>
+</body>
+</html>
+    
+  </body>
+  
+</html>
